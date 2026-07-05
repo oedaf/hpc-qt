@@ -1,0 +1,81 @@
+#%Module1.0
+
+set qt_version_number                 "6.11.1"
+
+set compiled_with_gcc_version_number  "13.2.0-x86-64-v2"
+set compiled_with_gcc_version_name    "gcc-${compiled_with_gcc_version_number}"
+set qt_version_name                   "qt-${qt_version_number}-${compiled_with_gcc_version_name}"
+
+set tools_hier_extra   "arch"
+set arch               "x86_64_v2"
+set distro             "ubuntu_24.04"
+
+
+proc ModulesHelp { } {
+    global qt_version_number compiled_with_gcc_version_number compiled_with_gcc_version_name qt_version_name
+    puts stderr "${qt_version_name}"
+    puts stderr "    Qt ${qt_version_number}"
+    puts stderr "    Built with ${compiled_with_gcc_version_name}"
+    puts stderr "    Prefix:   ${qt_root}"
+    puts stderr "    Modules:  Core, GUI, Widgets, Quick, QML, Wayland, etc..."
+}
+
+module-whatis "Version: ${qt_version_number} (compiled_with_gcc_version_name)"
+module-whatis "Keywords: qt, gui, widgets, legacy"
+module-whatis "Description: Qt ${qt_version_number} Cross-platform GUI framework"
+
+
+# ------------------------------------------------------------
+# note - prefer *file join* for it's path *smashing* ability
+# in cases where elements like `$tools_extra_hier`, `$arche
+# and/or `$distro` may be removed by design.
+# ------------------------------------------------------------
+set  qt_root    [file join \
+		[getenv TOOLS_TARGET] \
+		${tools_hier_extra}   \
+		${arch}               \
+		${distro}             \
+		"qt"                  \
+		${qt_version_name} ]
+
+
+module load tools/gcc/${compiled_with_gcc_version_number}
+family   qt
+conflict qt
+
+# ------------------------------------------------------------
+# --- Core Paths ---------------------------------------------
+
+prepend-path  PATH               $qt_root/bin
+prepend-path  LD_LIBRARY_PATH    $qt_root/lib
+prepend-path  LIBRARY_PATH       $qt_root/lib
+prepend-path  PKG_CONFIG_PATH    $qt_root/lib/pkgconfig
+
+# ------------------------------------------------------------
+# --- CMake support ------------------------------------------
+prepend-path  CMAKE_PREFIX_PATH  $qt_root
+
+
+# ------------------------------------------------------------
+# --- Documentation ------------------------------------------
+setenv        QT_DOCS_PATH       $qt_root/doc
+setenv        QT_examples_path   $qt_root/examples
+
+
+# ------------------------------------------------------------
+# --- Helpful envvars ----------------------------------------
+setenv        QT_ROOT            $qt_root
+setenv        QT_INSTALL_PREFIX  $qt_root
+setenv        QTDIR              $qt_root
+setenv        QT6_DIR            $qt_root/lib/cmake/Qt6
+setenv        QMAKE_SPEC         linux-g++
+
+# ------------------------------------------------------------
+# --- optional - help tools find things ----------------------
+setenv        QT_SELECT          6
+
+
+# ------------------------------------------------------------
+# --- Make qmake/cmake find THIS Qt --------------------------
+setenv        QMAKEPATH          $qt_root
+

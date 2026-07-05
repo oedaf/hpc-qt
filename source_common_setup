@@ -11,9 +11,8 @@
 # --- configuration ------------------------------------------
 
 program_name='qt'
-program_version_number='5.15.19'
-program_src_file="qt-everywhere-opensource-src-${program_version_number}.tar.xz"
-program_untar_dir="${program_name}-everywhere-src-${program_version_number}"
+program_version_number='6.11.1'
+program_src_file="qt-everywhere-src-${program_version_number}.tar.xz"
 
 
 arch='x86_64_v2'
@@ -48,7 +47,7 @@ ninja_root=$(  echo "${TOOLS_TARGET}/${tools_hier_extra}/${arch}/${DISTRO}/ninja
 # --- various src/untar/compile paths ------------------------
 log_path="${build_path}/logs/${running_script_name}"
 
-#program_untar_dir=$( echo $program_src_file | sed 's/\.tar\.xz//' )
+program_untar_dir=$( echo $program_src_file | sed 's/\.tar\.xz//' )
 program_src_pathfile="${TOOLS_ADMIN}/download/${program_name}/${program_src_file}"
 program_untar_path="${build_path}/$program_untar_dir"
 program_compile_path="${build_path}/compile"
