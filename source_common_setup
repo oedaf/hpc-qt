@@ -1,0 +1,254 @@
+
+# file: source_common_setup
+# qt6 / source common
+#
+# MIT License
+# Copyright (c) 2026 Open EDA Framework
+# SPDX-License-Identifier: MIT
+# See LICENSE.txt file for full license text
+
+# ------------------------------------------------------------
+# --- configuration ------------------------------------------
+
+program_name='qt'
+program_version_number='5.15.19'
+program_src_file="qt-everywhere-opensource-src-${program_version_number}.tar.xz"
+program_untar_dir="${program_name}-everywhere-src-${program_version_number}"
+
+
+arch='x86_64_v2'
+nproc=${BUILD_NPROC:-1}
+module_tools_prefix='tools'
+
+gcc_version_number='13.2.0-x86-64-v2'
+gcc_version_name="gcc-${gcc_version_number}"
+
+program_version_name="${program_name}-${program_version_number}-${gcc_version_name}"
+
+ninja_version_number='1.13.2'
+ninja_version_name="ninja-${ninja_version_number}"
+
+cmake_version_number='4.3.1'
+cmake_version_name="cmake-${cmake_version_number}-${gcc_version_name}"
+
+# openblas_version_number='0.3.33-gcc-13.2.0-x86-64-v2'
+# openblas_version_name='OpenBLAS-${openblas_version_number}'
+
+
+running_script_name=$(basename $0)
+
+# ------------------------------------------------------------
+# --- path setup ---------------------------------------------
+build_path=$(  echo "${TOOLS_ADMIN}/build/${tools_hier_extra}/${arch}/${DISTRO}/${program_name}/${program_version_name}" | tr -s '/')
+target_path=$( echo "${TOOLS_TARGET}/${tools_hier_extra}/${arch}/${DISTRO}/${program_name}/${program_version_name}"      | tr -s '/')
+gcc_root=$(    echo "${TOOLS_TARGET}/${tools_hier_extra}/${arch}/${DISTRO}/gcc/${gcc_version_name}"                      | tr -s '/')
+ninja_root=$(  echo "${TOOLS_TARGET}/${tools_hier_extra}/${arch}/${DISTRO}/ninja/${ninja_version_name}"                  | tr -s '/')
+
+# ------------------------------------------------------------
+# --- various src/untar/compile paths ------------------------
+log_path="${build_path}/logs/${running_script_name}"
+
+#program_untar_dir=$( echo $program_src_file | sed 's/\.tar\.xz//' )
+program_src_pathfile="${TOOLS_ADMIN}/download/${program_name}/${program_src_file}"
+program_untar_path="${build_path}/$program_untar_dir"
+program_compile_path="${build_path}/compile"
+
+
+# ------------------------------------------------------------
+# --- ensure we're in proper build path ----------------------
+if [[ "$(pwd)" != "$build_path" ]]; then
+    {
+        echo "You are NOT in the build path."
+        echo "CWD & build_path should be the same."
+        echo "    build_path = ${build_path}"
+        echo "    cwd        = $(pwd)"
+        echo "------------------------------------------------------------"
+    }
+    exit 1
+fi
+
+
+# ------------------------------------------------------------
+# --- create necessary directories ---------------------------
+if [[ ! -d "${log_path}" ]]; then
+    echo "creating log path: ${log_path}"
+    mkdir -p "${log_path}"
+fi
+
+
+
+# ------------------------------------------------------------
+# --- log build vars for debugging ---------------------------
+{
+    echo "------------------------------------------------------------"
+    echo "Modules Build - Variables"
+    echo "------------------------------------------------------------"
+    echo "program_name            = ${program_name}"
+    echo "program_version_name    = ${program_version_name}"
+    echo "program_version_number  = ${program_version_number}"
+    echo "nproc                   = ${nproc}"
+    echo "gcc_version_number      = ${gcc_version_number}"
+    echo "gcc_version_name        = ${gcc_version_name}"
+    #echo "cuda_version_number     = ${cuda_version_number}"
+    #echo "cuda_version_name       = ${cuda_version_name}"
+    #echo "gcc_version_number      = ${gcc_version_number}"
+    #echo "gcc_version_name        = ${gcc_version_name}"
+    #echo "cuda_version_number     = ${cuda_version_number}"
+    #echo "cuda_version_name       = ${cuda_version_name}"
+    echo "ninja_version_number    = ${ninja_version_number}"
+    echo "ninja_version_name      = ${ninja_version_name}"
+    echo "cmake_version_number    = ${cmake_version_number}"
+    echo "cmake_version_name      = ${cmake_version_name}"
+    #echo "openblas_version_number = ${openblas_version_number}"
+    #echo "openblas_version_name   = ${openblas_version_name}"
+    echo "running_script_name     = ${running_script_name}"
+    echo "------------------------------------------------------------"
+    echo "TOOLS_ADMIN             = ${TOOLS_ADMIN}"
+    echo "TOOLS_TARGET            = ${TOOLS_TARGET}"
+    echo "tools_hier_extra        = ${tools_hier_extra}"
+    echo "arch                    = ${arch}"
+    echo "DISTRO                  = ${DISTRO}"
+    echo "------------------------------------------------------------"
+    echo "build_path              = ${build_path}"
+    echo "target_path             = ${target_path}"
+    echo "log_path                = ${log_path}"
+    echo "------------------------------------------------------------"
+    echo "program_src_file        = ${program_src_file}"
+    echo "program_untar_dir       = ${program_untar_dir}"
+    echo "program_src_pathfile    = ${program_src_pathfile}"
+    echo "program_untar_path      = ${program_untar_path}"
+    echo "program_compile_path    = ${program_compile_path}"
+    echo "------------------------------------------------------------"
+    echo "gcc_root                = ${gcc_root}"
+    echo "ninja_root              = ${ninja_root}"
+    echo "------------------------------------------------------------"
+} | tee "$log_path/build_vars.log"
+
+
+# ------------------------------------------------------------
+# --- check build/target for spaces --------------------------
+check_for_improper_path "${build_path}"  "build_path"
+check_for_improper_path "${target_path}" "target_path"
+
+
+# ------------------------------------------------------------
+# --- preserve color through | tee ---------------------------
+export FORCE_COLOR=1
+export PIP_COLOR=yes
+
+
+# ------------------------------------------------------------
+# --- load modules / env setup -------------------------------
+module purge
+
+gcc_module_path=$(      echo "${module_tools_prefix}/gcc/${gcc_version_number}"           )
+#cuda_module_path=$(     echo "${module_tools_prefix}/cuda/${cuda_version_number}"         )
+cmake_module_path=$(    echo "${module_tools_prefix}/cmake/${cmake_version_number}-${gcc_version_name}" )
+ninja_module_path=$(    echo "${module_tools_prefix}/ninja/${ninja_version_number}"       )
+#openblas_module_path=$( echo "${module_tools_prefix}/openblas/${openblas_version_number}" )
+
+python_module_name=$(   echo $program_version_name | sed -e 's/python\-//'                )
+python_module_path=$(   echo "${module_tools_prefix}/python/${python_module_name}"        )
+
+
+
+
+
+# --- check for python / load module if installed ------------
+if [[ -f "${target_path}/bin/python3" ]]; then
+    echo "python exists. loading module [${python_module_path}]" \
+	| tee --append "${log_path}/modules_list.log"
+    module load ${python_module_path}
+
+
+    # ------------------------------------------------------------
+    # --- check python3 ------------------------------------------
+    #
+    # as flow evolved, started moving a /lot/ ov envvars and setup
+    # into module.  We end up creating module early [which is
+    # good], but if we specify the wrong module, we get lots of
+    # wierd issues... and we tend to break previous installations.
+    #
+    # creating checks to ensure that:
+    # ${target_path}/bin/python == `/usr/bin/env python3`
+    #
+    # with `/usr/bin/env python3` being what shows up on PATH
+    # first.
+    
+    env_python3=$(which python3)
+    if [[ "${env_python3}" != "${target_path}/bin/python3" ]]; then
+	{
+	    echo "------------------------------------------------------------"
+	    echo "🚨🚨🚨       FATAL: Python collision detected         🚨🚨🚨"
+	    echo "    Expected:  ${target_path}/bin/python3"
+	    echo "    Found:     ${env_python3}"
+	    echo "This is usually because the env module is incorrect,"
+	    echo "or the 'source_common_setup' has an error when defining"
+	    echo '${target_path}'
+	    echo ""
+	    echo "Will 🚫NOT🚫 continue until this is resolved."
+	    echo ""
+	    echo "PATH:"
+	    echo $PATH | tr ':' '\n'
+	    echo "------------------------------------------------------------"
+
+
+
+
+	} | tee ${log_path}/python3_collision.log
+	exit 10
+	
+    fi
+    
+fi
+
+
+module load $gcc_module_path
+#module load $cuda_module_path
+module load $cmake_module_path
+module load $ninja_module_path
+#module load $openblas_module_path
+
+
+# ------------------------------------------------------------ 
+# --- module list / envvars ----------------------------------
+
+# ------------------------------------------------------------
+# --- LLVM - needed for Qt Assistrant / documentation build --
+export LLVM_INSTALL_DIR=/usr/lib/llvm-18
+export PATH=${LLVM_INSTALL_DIR}/bin:${PATH}
+export LD_LIBRARY_PATH=${LLVM_INSTALL_DIR}/lib:${LD_LIBRARY_PATH}
+
+    
+module list \
+    2>&1 | tee "${log_path}/modules_list.log"
+
+{
+    echo "------------------------------------------------------------"
+    echo "PATH:"
+    echo $PATH | tr ':' '\n'
+    echo ""
+    echo "LLVM_INSTALL_DIR"
+    echo $LLVM_INSTALL_DIR | tr ':' '\n'
+    echo ""
+    echo "LD_LIBRARY_PATH"
+    echo $LD_LIBRARY_PATH | tr ':' '\n'
+    echo ""
+    echo "------------------------------------------------------------"
+    echo "CC  = ${CC}"
+    echo "CXX = ${CXX}"
+    echo "FC  = ${FC}"
+    echo "F77 = ${F77}"
+    echo "F90 = ${F90}"
+    echo "------------------------------------------------------------"
+    echo "which gcc:"
+    which gcc
+    gcc --version
+    echo "------------------------------------------------------------"
+    
+} 2>&1 | tee --append "${log_path}/modules_list.log"
+
+
+
+# sleep 10
+

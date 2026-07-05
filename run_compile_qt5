@@ -1,0 +1,441 @@
+#!/bin/bash
+
+# file: run_compile_qt6
+#
+# MIT License
+# Copyright (c) 2026 Open EDA Framework
+# SPDX-License-Identifier: MIT
+# See LICENSE.txt file for full license text
+
+
+set -euo pipefail
+
+
+# ------------------------------------------------------------
+# --- early validation / source ------------------------------
+if [[ -z "${TOOLS_ADMIN_BUILD_COMMON}" ]]; then
+    echo "❌ ERROR: One or more required environment variables are not set. ❌"
+    echo "    TOOLS_ADMIN_BUILD_COMMON = ${TOOLS_ADMIN_BUILD_COMMON:-NOT_SET}"
+    exit
+fi
+    
+source "$TOOLS_ADMIN_BUILD_COMMON/src_build_env_setup.bash"
+    
+if [[     -z "${TOOLS_ADMIN}"              ]] \
+    || [[ -z "${TOOLS_TARGET}"             ]] \
+    || [[ -z "${tools_hier_extra}"         ]] \
+    || [[ -z "${DISTRO}"                   ]]; then
+    echo "❌ ERROR: One or more required environment variables are not set. ❌"
+    echo "    TOOLS_TARGET             = ${TOOLS_TARGET:-NOT_SET}"
+    echo "    TOOLS_ADMIN              = ${TOOLS_ADMIN:-NOT_SET}"
+    echo "    tools_hier_extra         = ${tools_hier_extra:-NOT_SET}"
+    echo "    DISTRO                   = ${DISTRO:-NOT_SET}"
+    exit 1
+fi
+
+source source_common_setup
+
+
+# ------------------------------------------------------------
+# --- target path collision ----------------------------------
+if [[ -d "${target_path}" ]] && [[ -f "${target_path}/bin/${program_name}" ]]; then
+    echo "💥 Target already exists and appears to be installed. 💥"
+    echo "Refusing to overwrite target_path."
+    echo "${target_path}"
+    exit 1
+fi
+
+
+
+# ============================================================
+
+
+# program_name='qt'
+# program_version_number='6.11.1'
+# program_src_file="qt-everywhere-src-${program_version_number}.tar.xz"
+# program_version="qt-${program_version_number}"
+# program_src_pathfile=${TOOLS_ADMIN}/download/${program_name}/${program_src_file}
+# program_untar_dir=$(echo ${program_src_file} | sed 's/\.tar\.xz//')
+# nproc=${BUILD_NPROC:-1}
+# arch='x86_64_v2'
+# 
+# echo '------------------------------------------------------------'
+# echo 'modules:'
+# echo $MODULEPATH | tr ':' '\n'
+# echo '--------------------'
+# module purge
+# module load tools/gcc/15.2.0-x86-64-v2
+# module load tools/cmake/4.3.2
+# module load tools/ninja/1.13.2
+# module list
+# echo '------------------------------------------------------------'
+# 
+# 
+# if [ -z "${TOOLS_ADMIN}" ]; then
+#     echo "envvar TOOLS_ADMIN is NOT set.  Exiting..."
+#     exit 1
+# fi
+# 
+# if [ -z "${TOOLS_TARGET}" ]; then
+#     echo "envvar TOOLS_TARGET is NOT set.  Exiting..."
+#     exit 1
+# fi
+# 
+# if [ -z "${OS}" ]; then
+#     echo "envvar OS is NOT set.  Exiting..."
+#     exit 1
+# fi
+# 
+# if [[ -z "${arch}" ]]; then
+#     echo "arch is NOT set.  Exiting..."
+#     exit 1
+# fi
+# 
+# if [ -z "${DISTRO}" ]; then
+#     echo "envvar DISTRO is NOT set.  Exiting..."
+#     exit 1
+# fi
+# 
+# echo "------------------------------------------------------------"
+# echo "program_name          = "${program_name}
+# echo "program_src_file      = "${program_src_file}
+# echo "program_version       = "${program_version}
+# echo "------------------------------------------------------------"
+# echo "TOOLS_ADMIN           = "${TOOLS_ADMIN}
+# echo "TOOLS_TARGET          = "${TOOLS_TARGET}
+# echo "OS                    = "${OS}
+# echo "arch                  = "${arch}
+# echo "DISTRO                = "${DISTRO}
+# echo "------------------------------------------------------------"
+# 
+# 
+# build_path=${TOOLS_ADMIN}/build/${arch}/${DISTRO}/${program_name}/${program_version}
+# untar_path=${build_path}/${program_untar_dir}
+# compile_path=${build_path}/compile
+# target_path=${TOOLS_TARGET}/${arch}/${DISTRO}/${program_name}/${program_version}
+# log_path=${build_path}/logs
+# 
+# echo "program_src_pathfile = "${program_src_pathfile}
+# echo "program_untar_dir             = "${program_untar_dir}
+# echo "build_path            = "${build_path}
+# echo "untar_path            = "${untar_path}
+# echo "compile_path          = "${compile_path}
+# echo "target_path           = "${target_path}
+# echo "log_path              = "${log_path}
+# echo ""
+
+# ------------------------------------------------------------
+# check if we're in the build_path
+# ------------------------------------------------------------
+# if [ ! "$PWD" = "$build_path" ]; then
+#     echo "------------------------------------------------------------"
+#     echo "⚠️ You are NOT in the build path.  CWD & build_path should be the same. ⚠️"
+#     echo "build_path: "${build_path}
+#     echo "cwd:        "${PWD}
+#     echo "------------------------------------------------------------"
+#     exit 1
+# fi
+
+
+# if [ ! -d $log_path ]; then
+#     mkdir $log_path
+# fi
+
+if [ ! -d $program_compile_path ]; then
+    mkdir $program_compile_path
+fi
+
+
+
+
+
+# ------------------------------------------------------------
+# untar [if NOT already untarred]
+# ------------------------------------------------------------
+if [ ! -d ${program_untar_path} ]; then
+    {
+	echo "program_src_file:   ${program_src_file}"
+	echo "program_untar_dir:  ${program_untar_dir}"
+	echo "program_untar_path: ${program_untar_path}"
+	echo "------------------------------------------------------------"
+	echo $program_src_pathfile
+	tar xvJf $program_src_pathfile
+    }
+    2>&1 | tee ${log_path}/untar.log
+
+fi
+
+
+
+# module purge
+# module load tools/gcc/15.2.0-x86-64-v2
+# module load tools/cmake/4.3.2
+# module load tools/ninja/1.13.2
+# 
+# module list \
+#     2>&1 | tee ${log_path}/module_list.log
+
+
+export LLVM_INSTALL_DIR=/usr/lib/llvm-18
+export PATH=${LLVM_INSTALL_DIR}/bin:${PATH}
+export LD_LIBRARY_PATH=${LLVM_INSTALL_DIR}/lib:${LD_LIBRARY_PATH}
+
+
+# ------------------------------------------------------------
+# configure / build
+# ------------------------------------------------------------
+cd ${program_compile_path}
+#echo "program_compile_path: "${program_compile_path}
+
+if [ ! -f $log_path/configure_help.log ]; then
+    ../${program_untar_dir}/configure \
+        --help \
+        | tee $log_path/configure_help.log
+fi
+
+
+configure_status=0
+if [ ! -f $log_path/configure.log ]; then
+    {
+	echo "------------------------------------------------------------"
+	echo "running configure..."
+	echo "------------------------------------------------------------"
+    } | tee ${log_path}/configure.log
+    
+    if /usr/bin/time \
+        --format "real\t%e\nuser\t%U\nsys\t%S"  \
+        --output ${log_path}/configure_time.log \
+	${program_untar_path}/configure         \
+            -prefix ${target_path}              \
+            -opensource -confirm-license        \
+            -release                            \
+            -nomake examples                    \
+            -nomake tests                       \
+            -system-sqlite                      \
+            -openssl-linked                     \
+            -system-harfbuzz                    \
+            -system-zlib                        \
+            -system-libpng                      \
+            -system-libjpeg                     \
+            -dbus-linked                        \
+            -icu                                \
+            -xcb                                \
+            -xcb-xlib                           \
+            -platform linux-g++                 \
+            -skip qtwebengine                   \
+            -skip qt3d                          \
+            -skip qtquick3d                     \
+            -skip qtlocation                    \
+            -skip qtsensors                     \
+            -skip qtserialbus                   \
+            -skip qtwebview                     \
+            -skip qtcharts                      \
+            -skip qtdatavis3d                   \
+            -skip qtvirtualkeyboard             \
+	    2>&1 | tee --append ${log_path}/configure.log
+
+       # -DLLVM_INSTALL_DIR=${LLVM_INSTALL_DIR} \
+       # -DCMAKE_BUILD_TYPE=Release             \
+
+	    
+    then
+	configure_status=0
+
+    else
+	configure_status=$?
+
+    fi
+
+    real_time='n/a'
+    user_time='n/a'
+    sys_time='n/a'
+    
+    if [ -f ${log_path}/configure_time.log ]; then
+	real_time=$( awk '/^real/ {printf "%ss", $2}' ${log_path}/configure_time.log )
+	user_time=$( awk '/^user/ {printf "%ss", $2}' ${log_path}/configure_time.log )
+	sys_time=$(  awk '/^sys/  {printf "%ss", $2}' ${log_path}/configure_time.log )
+	
+    fi
+    {
+	echo "------------------------------------------------------------"
+	echo "configure summary"
+	echo "    configure \\"
+	echo "        --prefix=${target_path} \\"
+	echo ""
+	echo "    Time: ${real_time} wall, ${user_time} user, ${sys_time} sys"
+	echo ""
+	echo "------------------------------------------------------------"
+	echo ""
+    } | tee --append ${log_path}/configure.log
+
+    if [ $configure_status -eq 0 ]; then
+	{
+	    echo "configure passed"
+	    echo "------------------------------------------------------------"
+	} | tee --append ${log_path}/configure.log
+	
+    else
+	{
+	    echo "configure failed.  Exiting..."
+	    echo "------------------------------------------------------------"
+	} | tee --append ${log_path}/configure.log
+	exit $configure_status
+    
+    fi
+    
+fi
+
+
+
+make_status=0
+if [ ! -f "$log_path/make.log" ]; then
+    {
+	echo "------------------------------------------------------------"
+	echo "starting: make -j $nproc ..."
+	echo "------------------------------------------------------------"
+    } | tee "${log_path}/make.log"
+    
+    if /usr/bin/time \
+	   --format "real\t%e\nuser\t%U\nsys\t%S" \
+	   --output "${log_path}/make_time.log"     \
+	   make \
+               -j "$nproc" \
+	       2>&1 | tee  --append "${log_path}/make.log"
+
+    then
+	make_status=0
+
+    else
+	make_status=$?
+
+    fi
+
+    {
+	echo "------------------------------------------------------------"
+	echo "nproc:       $nproc"
+	echo "make_status: $make_status"
+    } | tee --append ${log_path}/make.log
+
+    # safe parsing of timings [with fallback]
+    real_time="n/a"
+    user_time="n/a"
+    sys_time="n/a"
+
+    if [ -f "$log_path/make_time.log" ]; then
+	real_time=$(awk '/^real/ {printf "%ss", $2}' "$log_path/make_time.log" )
+	user_time=$(awk '/^user/ {printf "%ss", $2}' "$log_path/make_time.log" )
+	sys_time=$( awk '/^sys/  {printf "%ss", $2}' "$log_path/make_time.log" )
+    fi
+
+    {
+	echo ""
+	echo "${program_version_name} build summary:"
+	echo "    - Prefix:    ${target_path}"
+	echo "    - Time:      ${real_time} wall, ${user_time} user, ${sys_time} sys"
+	echo "    - Built on:  $(hostname) / ${DISTRO} / $(uname -r)"
+	echo "    - Log files: ${log_path}/make.log, make_time.log"
+	echo ""
+	echo "------------------------------------------------------------"
+    } | tee --append ${log_path}/make.log
+
+
+    if [ $make_status -eq 0 ]; then
+	{
+	    echo "make passed"
+	    echo "------------------------------------------------------------"
+	} | tee --append ${log_path}/make.log
+
+    else
+	{
+	    echo "make failed.  Exiting..."
+	    echo "------------------------------------------------------------"
+	} | tee --append ${log_path}/make.log
+	exit $make_status
+    
+    fi
+
+fi
+
+
+make_install_status=0
+if [ ! -f "$log_path/make_install.log" ]; then
+    {
+	echo "------------------------------------------------------------"
+	echo "starting: make install -j $nproc ..."
+	echo "------------------------------------------------------------"
+    } | tee --append "${log_path}/make_install.log"
+    
+    if /usr/bin/time \
+	   --format "real\t%e\nuser\t%U\nsys\t%S" \
+	   --output "${log_path}/make_install_time.log" \
+       make \
+	   install \
+	   2>&1 | tee  --append "${log_path}/make_install.log"
+
+    then
+	make_install_status=0
+
+    else
+	make_install_status=$?
+
+    fi
+
+    {
+	echo "------------------------------------------------------------"
+	echo "nproc:       $nproc"
+	echo "make_install_status: $make_install_status"
+    } | tee --append ${log_path}/make_install.log
+
+    # safe parsing of timings [with fallback]
+    real_time="n/a"
+    user_time="n/a"
+    sys_time="n/a"
+
+    if [ -f "$log_path/make_install_time.log" ]; then
+	real_time=$(awk '/^real/ {printf "%ss", $2}' "$log_path/make_install_time.log" )
+	user_time=$(awk '/^user/ {printf "%ss", $2}' "$log_path/make_install_time.log" )
+	sys_time=$( awk '/^sys/  {printf "%ss", $2}' "$log_path/make_install_time.log" )
+    fi
+
+    {
+	echo ""
+	echo "${program_version_name} build summary:"
+	echo "    - Prefix:    ${target_path}"
+	echo "    - Time:      ${real_time} wall, ${user_time} user, ${sys_time} sys"
+	echo "    - Built on:  $(hostname) / ${DISTRO} / $(uname -r)"
+	echo "    - Log files: ${log_path}/make_install.log, make_install_time.log"
+	echo ""
+	echo "------------------------------------------------------------"
+    } | tee --append ${log_path}/make_install.log
+
+
+    if [ $make_install_status -eq 0 ]; then
+	{
+	    echo "make_install passed"
+	    echo "------------------------------------------------------------"
+	} | tee --append ${log_path}/make_install.log
+	
+    else
+	{
+	    echo "make_install failed.  Exiting..."
+	    echo "------------------------------------------------------------"
+	} | tee --append ${log_path}/make_install.log
+	exit $make_install_status
+    
+    fi
+
+
+fi
+
+
+exit
+
+
+# ------------------------------------------------------------
+# --- docs NOT built for Qt5 ---------------------------------
+#
+# for OEDAF - all GUI development [moving forward] will be on
+# Qt6 [or newer].  Older Qt build are to support other
+# programs that rely on older versions to compile.
+#
+# ------------------------------------------------------------

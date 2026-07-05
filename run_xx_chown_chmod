@@ -1,0 +1,53 @@
+#!/bin/bash
+
+# file: run_xx_chown_chmod
+#
+# MIT License
+# Copyright (c) 2026 Open EDA Framework
+# SPDX-License-Identifier: MIT
+# See LICENSE.txt file for full license text
+
+
+set -euo pipefail
+
+
+# ------------------------------------------------------------
+# --- early validation / source ------------------------------
+if [[ -z "${TOOLS_ADMIN_BUILD_COMMON}" ]]; then
+    echo "❌ ERROR: One or more required environment variables are not set. ❌"
+    echo "    TOOLS_ADMIN_BUILD_COMMON = ${TOOLS_ADMIN_BUILD_COMMON:-NOT_SET}"
+    exit
+fi
+    
+source "$TOOLS_ADMIN_BUILD_COMMON/src_build_env_setup.bash"
+    
+if [[     -z "${TOOLS_ADMIN}"              ]] \
+    || [[ -z "${TOOLS_TARGET}"             ]] \
+    || [[ -z "${tools_hier_extra}"         ]] \
+    || [[ -z "${DISTRO}"                   ]]; then
+    echo "❌ ERROR: One or more required environment variables are not set. ❌"
+    echo "    TOOLS_TARGET             = ${TOOLS_TARGET:-NOT_SET}"
+    echo "    TOOLS_ADMIN              = ${TOOLS_ADMIN:-NOT_SET}"
+    echo "    tools_hier_extra         = ${tools_hier_extra:-NOT_SET}"
+    echo "    DISTRO                   = ${DISTRO:-NOT_SET}"
+    exit 1
+fi
+
+source source_common_setup
+
+
+# ------------------------------------------------------------
+# -- chown/chmod ---------------------------------------------
+{
+    echo "------------------------------------------------------------"
+    echo "chown -R $USER:${tools_group} ${target_path}"
+    chown -R $USER:${tools_group} ${target_path}
+
+    echo "------------------------------------------------------------"
+    echo "chmod -R o-rwx ${target_path}"
+    chmod -R o-rwx        ${target_path}
+    echo "------------------------------------------------------------"
+    
+} 2>&1 | tee "${log_path}/chown_chmod.log"
+
+
